@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Saverio Cornacchia · Murmuration</title>
+  <meta name="description" content="Personal hub of Saverio Cornacchia: a flock of crows and a gallery of personal projects.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F3F3F3">
+
+  <!-- Il font principale viene scaricato subito, prima che il CSS lo chieda -->
+  <link rel="preload" href="assets/fonts/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/gallery.css">
+</head>
+<body>
+  <!-- Primo elemento raggiungibile con Tab: salta l'animazione e va ai progetti -->
+  <a class="skip-link" href="#projects">Skip to projects</a>
+
+  <header class="hero">
+    <!-- Lo stormo verrà disegnato qui. È solo decorativo: il contenuto vero è nell'HTML sotto. -->
+    <canvas class="hero__canvas" aria-hidden="true"></canvas>
+
+    <div class="hero__content">
+      <!-- Logo statico: è ciò che si vede se JavaScript o il canvas non funzionano,
+           e con prefers-reduced-motion. alt vuoto perché il nome è già nell'h1. -->
+      <img class="hero__logo" src="assets/logo.svg" alt="" width="228" height="240">
+      <h1 class="hero__title">Saverio Cornacchia</h1>
+      <p class="hero__tagline">Personal projects, built for fun and for learning.</p>
+    </div>
+
+    <a class="hero__cue" href="#projects">Projects <span aria-hidden="true">↓</span></a>
+  </header>
+
+  <main>
+    <section id="projects" class="gallery" aria-labelledby="projects-title">
+      <h2 id="projects-title" class="gallery__title">Projects</h2>
+
+      <ul class="gallery__list">
+        <!-- Card segnaposto: nella Fase 5 le card verranno generate da data/projects.js.
+             Regola privacy: solo screenshot e descrizione, nessun link ad app con dati personali. -->
+        <li>
+          <article class="card">
+            <div class="card__media" aria-hidden="true"></div>
+            <div class="card__body">
+              <h3 class="card__title">Murmuration</h3>
+              <p class="card__text">This site. Hundreds of crows flock across the screen, then gather into a logo. Plain HTML, CSS and JavaScript.</p>
+            </div>
+          </article>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>© 2026 Saverio Cornacchia</p>
+  </footer>
+</body>
+</html>
