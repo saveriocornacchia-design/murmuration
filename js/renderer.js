@@ -10,16 +10,18 @@ import { CONFIG } from './config.js';
 const C = CONFIG.crow;
 const TWO_PI = Math.PI * 2;
 
-// Sagoma in coordinate "locali", in lunghezze di corpo:
-// u = avanti (+) / indietro (−), v = lato. Le ali si allargano o stringono col battito.
-const HEAD_U = 0.55;
-const SHOULDER_U = 0.15;
-const BODY_HALF_WIDTH = 0.08;
-const WING_BACK_U = -0.2;
-const WING_TIP_U = -0.1;
-const WING_SPAN = 0.95; // mezza apertura alare, ali del tutto aperte
-const TAIL_U = -0.55;
-const TAIL_HALF_WIDTH = 0.14;
+// Sagoma in coordinate "locali", in lunghezze di corpo: u = avanti (+) / indietro (−), v = lato.
+// Si parte dal becco (u = BEAK_U, v = 0), si scende lungo il lato destro fino alla coda
+// e si risale a specchio lungo il lato sinistro. Ali larghe e spinte indietro con le
+// "dita" sulla punta: è ciò che distingue una cornacchia da una rondine o da una stella.
+const BEAK_U = 0.64;
+//                     testa spalla  ala    punta  dita   ala    radice coda   coda
+//                                   avanti        della  dietro ala    radice ventaglio
+const SHAPE_U = new Float32Array([0.42, 0.24, 0.16, -0.06, -0.12, -0.16, -0.14, -0.32, -0.64]);
+const SHAPE_V = new Float32Array([0.07, 0.09, 0.5, 0.95, 0.78, 0.45, 0.09, 0.06, 0.17]);
+// 1 = punto dell'ala: la sua distanza dal corpo cambia col battito; 0 = corpo, testa, coda.
+const SHAPE_WING = new Uint8Array([0, 0, 1, 1, 1, 1, 0, 0, 0]);
+const WING_TIP = 3; // indice della punta: nella spinta verso il basso si sposta un po' avanti
 
 /**
  * Prepara l'aspetto di ogni cornacchia: scala (profondità), fase del battito, fascia di colore.
@@ -97,21 +99,21 @@ export function drawFlock(ctx, flock, look) {
       const flap = Math.min(Math.max((speed - C.glideSpeed) / C.glideBlend, 0), 1);
       // Vista dall'alto, un'ala alzata o abbassata sembra più corta: 1 = aperta, 1 − ampiezza = chiusa.
       const open = 1 - C.flapAmplitude * flap * (0.5 - 0.5 * Math.cos(phase[i]));
-      const span = WING_SPAN * open;
       // Nella spinta verso il basso la punta dell'ala va un po' avanti: il gesto sembra più vivo.
-      const tipU = WING_TIP_U + 0.1 * flap * Math.sin(phase[i]);
+      const tipShift = 0.1 * flap * Math.sin(phase[i]);
 
       const px = x[i];
       const py = y[i];
-      ctx.moveTo(px + fx * HEAD_U, py + fy * HEAD_U);
-      ctx.lineTo(px + fx * SHOULDER_U + sx * BODY_HALF_WIDTH, py + fy * SHOULDER_U + sy * BODY_HALF_WIDTH);
-      ctx.lineTo(px + fx * tipU + sx * span, py + fy * tipU + sy * span);
-      ctx.lineTo(px + fx * WING_BACK_U + sx * BODY_HALF_WIDTH, py + fy * WING_BACK_U + sy * BODY_HALF_WIDTH);
-      ctx.lineTo(px + fx * TAIL_U + sx * TAIL_HALF_WIDTH, py + fy * TAIL_U + sy * TAIL_HALF_WIDTH);
-      ctx.lineTo(px + fx * TAIL_U - sx * TAIL_HALF_WIDTH, py + fy * TAIL_U - sy * TAIL_HALF_WIDTH);
-      ctx.lineTo(px + fx * WING_BACK_U - sx * BODY_HALF_WIDTH, py + fy * WING_BACK_U - sy * BODY_HALF_WIDTH);
-      ctx.lineTo(px + fx * tipU - sx * span, py + fy * tipU - sy * span);
-      ctx.lineTo(px + fx * SHOULDER_U - sx * BODY_HALF_WIDTH, py + fy * SHOULDER_U - sy * BODY_HALF_WIDTH);
+      ctx.moveTo(px + fx * BEAK_U, py + fy * BEAK_U);
+      // Lato destro (side = +1) dalla testa alla coda, poi lato sinistro (side = −1) a ritroso.
+      for (let side = 1; side >= -1; side -= 2) {
+        for (let n = 0; n < SHAPE_U.length; n++) {
+          const k = side === 1 ? n : SHAPE_U.length - 1 - n;
+          const u = SHAPE_U[k] + (k === WING_TIP ? tipShift : 0);
+          const v = side * SHAPE_V[k] * (SHAPE_WING[k] === 1 ? open : 1);
+          ctx.lineTo(px + fx * u + sx * v, py + fy * u + sy * v);
+        }
+      }
       ctx.closePath();
     }
     ctx.fill();
