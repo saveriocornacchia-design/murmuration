@@ -5,6 +5,7 @@
 
 import { CONFIG } from './config.js';
 import { sampleLogoPoints } from './logo-target.js';
+import { drawLogoPoints } from './renderer.js';
 
 const debug = new URLSearchParams(window.location.search).has('debug');
 const canvas = document.querySelector('.hero__canvas');
@@ -48,20 +49,16 @@ function resizeCanvas(canvasElement, ctx) {
 function drawDebugPoints(ctx, points) {
   const canvasBox = canvas.getBoundingClientRect();
   const logoBox = logoImage.getBoundingClientRect();
-  const left = logoBox.left - canvasBox.left;
-  const top = logoBox.top - canvasBox.top;
-  const radius = CONFIG.debug.pointRadius;
+  const box = {
+    left: logoBox.left - canvasBox.left,
+    top: logoBox.top - canvasBox.top,
+    width: logoBox.width,
+    height: logoBox.height,
+  };
 
   // Il logo statico diventa tenue, così i punti si distinguono
   logoImage.style.opacity = '0.15';
 
-  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink');
-  ctx.beginPath();
-  for (let i = 0; i < points.length; i += 2) {
-    const x = left + points[i] * logoBox.width;
-    const y = top + points[i + 1] * logoBox.height;
-    ctx.moveTo(x + radius, y);
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-  }
-  ctx.fill();
+  const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink');
+  drawLogoPoints(ctx, points, box, ink);
 }
