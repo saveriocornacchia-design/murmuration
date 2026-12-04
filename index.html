@@ -8,6 +8,14 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#F3F3F3">
 
+  <!-- Icone generate da tools/make_assets.py. I browser moderni usano l'SVG
+       (che cambia colore col tema scuro); gli altri ripiegano sui PNG. -->
+  <link rel="icon" href="assets/favicon/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="assets/favicon/favicon-16.png" sizes="16x16" type="image/png">
+  <link rel="apple-touch-icon" href="assets/favicon/apple-touch-icon.png">
+  <link rel="manifest" href="assets/favicon/site.webmanifest">
+
   <!-- Il font principale viene scaricato subito, prima che il CSS lo chieda -->
   <link rel="preload" href="assets/fonts/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/base.css">
