@@ -8,7 +8,7 @@
 
 import { CONFIG } from './config.js';
 import { sampleLogoPoints } from './logo-target.js';
-import { createFlock, resizeFlock, updateFlock } from './boids.js';
+import { createFlock, resizeFlock, computeFlockForces, integrateFlock } from './boids.js';
 import { createRhythm, resizeRhythm, updateRhythm } from './rhythm.js';
 import {
   createCrowLook, advanceWings, drawFlock, drawLogoPoints, createVeilGradient, drawTextVeils,
@@ -81,7 +81,10 @@ function startFlock(ctx) {
     lastTime = now;
 
     updateRhythm(rhythm, dt);
-    updateFlock(flock, dt, rhythm);
+    // Forze dello stormo, poi spostamento. Tra i due passi, nei prossimi passi della Fase 4,
+    // si aggiungeranno le forze del logo e del predatore.
+    computeFlockForces(flock, rhythm);
+    integrateFlock(flock, dt, rhythm);
     advanceWings(look, flock, dt);
 
     ctx.clearRect(0, 0, width, height);

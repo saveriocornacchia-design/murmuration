@@ -31,7 +31,7 @@ export function createDebugPanel(rhythm, ink, paper) {
   };
 }
 
-/** Aggiorna le misure. Va chiamato una volta per frame, dopo updateFlock. */
+/** Aggiorna le misure. Va chiamato una volta per frame, dopo integrateFlock. */
 export function updateDebugPanel(panel, dt, flock, rhythm) {
   const alignment = flock.stats.polarization;
   panel.elapsed += dt;

@@ -84,19 +84,28 @@ export function resizeFlock(flock, width, height) {
   }
 }
 
+// L'avanzamento di un frame è diviso in due funzioni, chiamate da main.js una dopo l'altra:
+//   1. computeFlockForces → le accelerazioni delle tre regole (in flock.ax, flock.ay);
+//   2. integrateFlock     → applica le accelerazioni e sposta le cornacchie.
+// In mezzo altri moduli (logo, predatore) possono aggiungere le loro forze a ax e ay.
+// Prima calcoliamo tutte le accelerazioni, poi muoviamo tutti insieme:
+// così ogni cornacchia vede le altre nello stesso istante, non a metà aggiornamento.
+
 /**
- * Avanza la simulazione di dt secondi.
+ * Calcola le accelerazioni dello stormo, senza ancora muovere nessuno.
  * guide: { x, y, maxSpeed } — il punto guida e la velocità massima decisa dal ritmo.
  */
-export function updateFlock(flock, dt, guide) {
+export function computeFlockForces(flock, guide) {
   buildGrid(flock);
-  // Prima calcoliamo tutte le accelerazioni, poi muoviamo tutti insieme:
-  // così ogni cornacchia vede le altre nello stesso istante, non a metà aggiornamento.
   let isolated = 0;
   for (let i = 0; i < flock.count; i++) {
     if (computeSteering(flock, i, guide) === 0) isolated++;
   }
   flock.stats.isolated = isolated;
+}
+
+/** Applica le accelerazioni e avanza lo stormo di dt secondi. */
+export function integrateFlock(flock, dt, guide) {
   integrate(flock, dt, guide.maxSpeed);
 }
 
