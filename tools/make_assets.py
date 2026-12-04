@@ -10,7 +10,7 @@ gli SVG su un canvas della misura esatta; i PNG tornano a Python come testo base
 
 File prodotti (vanno committati: il sito usa solo questi, non lo script):
     assets/favicon/favicon.svg            icona del tab, chiara o scura secondo il tema
-    assets/favicon/favicon-16.png         sagoma piena per tab piccoli
+    assets/favicon/favicon-16.png         sagoma disegnata a mano pixel per pixel (PIXELS_16)
     assets/favicon/favicon-32.png         sagoma piena per tab e segnalibri
     assets/favicon/apple-touch-icon.png   180×180, icona sulla schermata Home di iPhone
     assets/favicon/icon-192.png           Android e site.webmanifest
@@ -22,6 +22,8 @@ File prodotti (vanno committati: il sito usa solo questi, non lo script):
 from pathlib import Path
 import base64
 import html
+import struct
+import zlib
 import json
 import re
 import shutil
@@ -42,17 +44,62 @@ EDGE_PATHS = [
 ]
 
 # Ogni immagine: nome file, larghezza, altezza, quale SVG, margine (frazione del lato corto),
-# angoli arrotondati dello sfondo (frazione del lato). Lo sfondo è sempre --paper, così
+# angoli arrotondati dello sfondo (frazione del lato), larghezza della zona centrale in cui
+# il disegno deve stare (None = tutta l'immagine). Lo sfondo è sempre --paper, così
 # l'icona si vede sia sui tab chiari sia su quelli scuri.
 JOBS = [
-    ("favicon/favicon-16.png", 16, 16, "silhouette", 0.06, 0.2),
-    ("favicon/favicon-32.png", 32, 32, "silhouette", 0.08, 0.2),
+    ("favicon/favicon-32.png", 32, 32, "silhouette", 0.08, 0.2, None),
     # iOS arrotonda da solo gli angoli e non accetta trasparenze: quadrato pieno.
-    ("favicon/apple-touch-icon.png", 180, 180, "logo", 0.16, 0),
-    ("favicon/icon-192.png", 192, 192, "logo", 0.16, 0),
-    ("favicon/icon-512.png", 512, 512, "logo", 0.16, 0),
-    ("og-image.png", 1200, 630, "lockup", 0.24, 0),
+    ("favicon/apple-touch-icon.png", 180, 180, "logo", 0.16, 0, None),
+    ("favicon/icon-192.png", 192, 192, "logo", 0.16, 0, None),
+    ("favicon/icon-512.png", 512, 512, "logo", 0.16, 0, None),
+    # WhatsApp a volte ritaglia l'anteprima in un quadrato centrale 630×630:
+    # il lockup intero sta dentro quel quadrato, così non viene mai tagliato.
+    ("og-image.png", 1200, 630, "lockup", 0.08, 0, 630),
 ]
+
+
+# Favicon da 16 px disegnata a mano, un carattere per pixel: "#" = inchiostro, "." = sfondo,
+# " " = trasparente (gli angoli, per arrotondare il quadrato). Ridotto in automatico,
+# a questa misura il logo diventa sgranato: qui ogni bordo cade esattamente su un pixel.
+# Sagoma semplificata della cornacchia, senza tagli, occhio né barra.
+PIXELS_16 = [
+    " .............. ",
+    "........##......",
+    ".......####.....",
+    "......#######...",
+    "......#####.....",
+    ".....######.....",
+    ".....######.....",
+    "....#######.....",
+    "....######......",
+    "...######.......",
+    "...#####........",
+    "...####.........",
+    "..###...........",
+    "..###...........",
+    "..##............",
+    " .............. ",
+]
+
+
+def hex_to_rgba(color):
+    return bytes.fromhex(color[1:]) + b"\xff"
+
+
+def pixel_png(rows):
+    """Scrive un PNG con la sola libreria standard: intestazione, dati compressi con zlib, fine."""
+    palette = {"#": hex_to_rgba(INK), ".": hex_to_rgba(PAPER), " ": b"\x00\x00\x00\x00"}
+    width, height = len(rows[0]), len(rows)
+    # ogni riga del PNG inizia con un byte "filtro" (0 = nessuno), poi 4 byte per pixel
+    raw = b"".join(b"\x00" + b"".join(palette[c] for c in row) for row in rows)
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)  # 8 bit per canale, RGBA
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
 def ink(svg):
@@ -61,11 +108,14 @@ def ink(svg):
 
 
 def silhouette(svg):
-    """Sagoma senza tagli né occhio: a 16-32 pixel i tagli larghi mezzo pixel
-    diventerebbero solo una macchia grigia. Basta togliere la maschera."""
+    """Sagoma senza tagli, occhio e barra: a 16-32 pixel i tagli larghi mezzo pixel
+    diventerebbero una macchia grigia e la barra una lineetta sottile che disturba.
+    Togliamo la maschera e il rettangolo della barra."""
     result = svg.replace(' mask="url(#logo-cuts)"', "")
-    if result == svg:
-        raise SystemExit("Maschera non trovata in logo.svg: lo script va aggiornato.")
+    # la barra è l'unico <rect> fuori dalla maschera, preceduto dal suo commento
+    result, bars = re.subn(r"\s*<!-- barra orizzontale.*?-->\s*<rect [^>]*/>", "", result, flags=re.S)
+    if result == svg or bars != 1:
+        raise SystemExit("Maschera o barra non trovate in logo.svg: lo script va aggiornato.")
     return result
 
 
@@ -88,8 +138,8 @@ def data_url(svg):
 def render_page(sources):
     """Pagina temporanea: disegna ogni immagine su un canvas e scrive i PNG nel DOM."""
     jobs = [
-        {"name": name, "w": w, "h": h, "src": sources[kind], "pad": pad, "round": rnd}
-        for name, w, h, kind, pad, rnd in JOBS
+        {"name": name, "w": w, "h": h, "src": sources[kind], "pad": pad, "round": rnd, "area": area or w}
+        for name, w, h, kind, pad, rnd, area in JOBS
     ]
     script = """
     const jobs = %s;
@@ -108,9 +158,9 @@ def render_page(sources):
         ctx.beginPath();
         ctx.roundRect(0, 0, job.w, job.h, Math.min(job.w, job.h) * job.round);
         ctx.fill();
-        // Il disegno entra nello spazio libero dentro il margine, senza deformarsi
+        // Il disegno entra nella zona centrale larga job.area, dentro il margine, senza deformarsi
         const pad = Math.min(job.w, job.h) * job.pad;
-        const scale = Math.min((job.w - 2 * pad) / image.naturalWidth, (job.h - 2 * pad) / image.naturalHeight);
+        const scale = Math.min((job.area - 2 * pad) / image.naturalWidth, (job.h - 2 * pad) / image.naturalHeight);
         const w = image.naturalWidth * scale;
         const h = image.naturalHeight * scale;
         ctx.drawImage(image, (job.w - w) / 2, (job.h - h) / 2, w, h);
@@ -186,8 +236,9 @@ def main():
     lockup = (ASSETS / "logo-lockup.svg").read_text(encoding="utf-8")
     FAVICON.mkdir(exist_ok=True)
 
-    written = [FAVICON / "favicon.svg"]
+    written = [FAVICON / "favicon.svg", FAVICON / "favicon-16.png"]
     written[0].write_text(favicon_svg(logo), encoding="utf-8")
+    written[1].write_bytes(pixel_png(PIXELS_16))
 
     sources = {
         "logo": data_url(ink(logo)),
