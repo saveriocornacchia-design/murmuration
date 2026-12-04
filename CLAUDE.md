@@ -36,6 +36,9 @@ murmuration/              # cartella sul PC; su GitHub il repo è saveriocornacc
 │   ├── main.js           # punto di ingresso: avvia e collega i moduli
 │   ├── config.js         # parametri numerici (n. boid, velocità, raggi, tempi)
 │   ├── boids.js          # motore dello stormo (regole + griglia spaziale)
+│   ├── rhythm.js         # ritmo calma/scatto e punto guida che tiene unito lo stormo
+│   ├── renderer.js       # disegno delle cornacchie: sagoma, battito d'ali, profondità
+│   ├── debug.js          # pannello ?debug: fps e misure dei criteri di accettazione
 │   ├── predator.js       # input mouse/touch → posizione del predatore
 │   ├── logo-target.js    # campiona i punti target dal logo SVG
 │   ├── formation.js      # transizione stormo → logo
@@ -45,6 +48,8 @@ murmuration/              # cartella sul PC; su GitHub il repo è saveriocornacc
 │   └── projects.js       # elenco dei progetti mostrati in galleria
 ├── assets/
 │   ├── logo.svg          # fornito da Saverio, non modificarlo
+│   ├── logo-lockup.svg   # cornacchia + monogramma + nome, testo in tracciati (tools/text_to_paths.py)
+│   ├── fonts/            # Inter Regular e Medium in woff2 + licenza OFL, ospitati in locale
 │   ├── favicon/          # icone generate dal logo + site.webmanifest
 │   ├── og-image.png      # anteprima 1200×630 per WhatsApp/LinkedIn
 │   └── screenshots/      # immagini dei progetti
