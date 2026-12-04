@@ -1,0 +1,64 @@
+/* gallery.css: griglia e card dei progetti.
+   Le animazioni delle card arriveranno nella Fase 5: qui c'è solo l'aspetto statico,
+   che deve funzionare anche senza JavaScript. */
+
+.gallery {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-2);
+}
+
+.gallery__title {
+  margin-bottom: var(--space-4);
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+}
+
+/* Griglia automatica: una colonna sul telefono, due o tre sugli schermi larghi,
+   senza bisogno di media query */
+.gallery__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3);
+}
+
+.card {
+  height: 100%;
+  overflow: hidden;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+/* Spazio per lo screenshot del progetto, con proporzioni fisse:
+   la pagina non "salta" quando l'immagine finisce di caricarsi */
+.card__media {
+  aspect-ratio: 16 / 10;
+  background: var(--line);
+}
+
+.card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card__body {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.card__title {
+  font-size: 1.25rem;
+}
+
+.card__text {
+  color: var(--muted);
+}
+
+/* Schermi larghi: un po' più di respiro ai lati */
+@media (min-width: 48rem) {
+  .gallery {
+    padding-inline: var(--space-4);
+  }
+}

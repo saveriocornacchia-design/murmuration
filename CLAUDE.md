@@ -2,6 +2,10 @@
 
 ## Progetto
 Murmuration è il sito hub personale di Saverio, pubblicato su GitHub Pages.
+- Indirizzo del sito: https://saveriocornacchia-design.github.io/ (sito "utente", alla radice, senza cartella).
+- Repo GitHub: `saveriocornacchia-design/saveriocornacchia-design.github.io`. La cartella sul PC resta `murmuration/`.
+- "Murmuration" è il nome del progetto. Il sito porta il nome di Saverio: `<title>`, `og:title` e `og:site_name` sono "Saverio Cornacchia".
+- Gli indirizzi completi (canonical, `og:url`, `og:image`) partono da https://saveriocornacchia-design.github.io/.
 
 Esperienza utente:
 1. All'apertura centinaia di cornacchie stilizzate volano in modo organico (algoritmo boids).
@@ -21,7 +25,7 @@ Il proprietario è principiante: lavorare a fasi, spiegare in italiano cosa si f
 
 ## Struttura delle cartelle
 ```
-murmuration/
+murmuration/              # cartella sul PC; su GitHub il repo è saveriocornacchia-design.github.io
 ├── index.html            # pagina unica: hero con canvas + galleria
 ├── CLAUDE.md             # questo file
 ├── README.md             # presentazione del repo (inglese)
@@ -88,7 +92,10 @@ Poi aprire http://localhost:8000. Per fermare il server: `Ctrl+C` nel terminale.
   5. `gh pr merge --squash --delete-branch`
   6. `git switch main` → `git pull`
 - Mai `git push --force`, mai riscrivere la storia di `main`.
+  - **Unica eccezione, già avvenuta (4 dicembre 2026), approvata da Saverio:** il commit della Fase 1 (`5d459d9`) era firmato con l'email personale, perché il merge squash lo crea GitHub con l'email principale dell'account. L'autore è stato corretto con `git commit --amend --author=…` (nuovo hash `cc9fb23`) e pubblicato con `git push --force-with-lease=main:5d459d9 origin main`. Non è un precedente: ogni nuova riscrittura richiede di nuovo un'approvazione esplicita.
 - Email dei commit: quella noreply di GitHub, impostata solo per questo repo.
+- **I merge fatti con gh su GitHub usano l'email dell'account: tenere sempre attiva l'opzione "Keep my email addresses private"** (Settings → Emails), insieme a "Block command line pushes that expose my email".
+- **Prima di ogni merge verificare con `git log --format='%h %ae'` che compaiano solo email noreply.**
 
 ## Privacy
 - La galleria mostra **solo screenshot e descrizione** dei progetti.

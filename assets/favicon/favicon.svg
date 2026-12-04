@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 228 240" role="img" aria-labelledby="logo-title">
+  <style>svg { fill: #0B0B0B } @media (prefers-color-scheme: dark) { svg { fill: #F3F3F3 } }</style>
+  <title id="logo-title">Murmuration logo: a faceted crow</title>
+  <!-- Cornacchia sfaccettata: un unico poligono, i tagli sono "vuoti" ottenuti con una maschera,
+       così lo sfondo resta trasparente e il logo funziona su qualunque colore (colore deciso dallo <style> qui sopra). -->
+  <defs>
+    <mask id="logo-cuts" maskUnits="userSpaceOnUse" x="0" y="0" width="228" height="240">
+      <rect width="228" height="240" fill="#fff"/>
+      <g stroke="#000" stroke-width="5.5" stroke-linecap="butt">
+        <!-- tagli che partono dal nodo sul collo (120, 71) -->
+        <line x1="111" y1="0" x2="120" y2="71.25"/>
+        <line x1="80" y1="36" x2="120" y2="71.25"/>
+        <line x1="120" y1="71.25" x2="175" y2="71.25"/>
+        <line x1="120" y1="71.25" x2="67" y2="186"/>
+        <line x1="120" y1="71.25" x2="147" y2="147"/>
+        <!-- taglio lungo della coda, lato sinistro -->
+        <line x1="56.5" y1="98" x2="39" y2="240"/>
+      </g>
+      <!-- occhio quadrato -->
+      <rect x="132" y="26.25" width="15" height="15" fill="#000"/>
+    </mask>
+  </defs>
+  <polygon mask="url(#logo-cuts)" points="110,10.5 138.75,5.5 222,47.5 171.25,59.5 162,70 162,101 142.5,143.75 110,166.25 76.25,177.5 70,181 42.5,226.25 37,232.5 6.25,232.5 20,187.5 35,150 49.5,117.5 57,105 88.75,39.5"/>
+  <!-- barra orizzontale sotto la cornacchia: la "linea di quota" (non è un appoggio) -->
+  <rect x="66.25" y="191.25" width="120" height="10.75"/>
+</svg>
