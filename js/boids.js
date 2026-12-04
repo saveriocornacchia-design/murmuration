@@ -23,6 +23,12 @@ const VIEW_COS = Math.cos((B.viewAngle / 2) * (Math.PI / 180));
 // "Uscite" della funzione steer(): due variabili riusate invece di restituire un oggetto nuovo.
 let steerX = 0;
 let steerY = 0;
+// Cresce di 1 a ogni frame (da 0 a 15): cambia da dove parte, e in che verso gira,
+// la ricerca delle vicine in computeSteering.
+let scanOffset = 0;
+// Le 8 celle intorno alla propria, in ordine circolare (in senso orario partendo da in alto a sinistra).
+const RING_X = new Int8Array([-1, 0, 1, 1, 1, 0, -1, -1]);
+const RING_Y = new Int8Array([-1, -1, -1, 0, 1, 1, 1, 0]);
 
 /** Crea lo stormo: count cornacchie sparse nello spazio, già orientate più o meno insieme. */
 export function createFlock(count, width, height) {
@@ -43,6 +49,9 @@ export function createFlock(count, width, height) {
     cellSize: Math.max(SEPARATION_RADIUS, B.alignmentRadius, B.cohesionRadius),
     cols: 0,
     rows: 0,
+    // Spostamento della griglia, estratto a caso a ogni frame (vedi computeFlockForces).
+    gridX: 0,
+    gridY: 0,
     freeRadius: 0, // calcolato in resizeFlock
     cellHead: new Int32Array(0), // per ogni cella: la prima cornacchia (-1 = vuota)
     next: new Int32Array(count), // per ogni cornacchia: la successiva nella stessa cella
@@ -69,8 +78,9 @@ export function createFlock(count, width, height) {
 export function resizeFlock(flock, width, height) {
   flock.width = width;
   flock.height = height;
-  flock.cols = Math.max(1, Math.ceil(width / flock.cellSize));
-  flock.rows = Math.max(1, Math.ceil(height / flock.cellSize));
+  // Una colonna e una riga in più: la griglia spostata (gridX, gridY) deve coprire tutto lo schermo.
+  flock.cols = Math.ceil(width / flock.cellSize) + 1;
+  flock.rows = Math.ceil(height / flock.cellSize) + 1;
   // Raggio della zona libera intorno al punto guida, proporzionale al lato corto dello schermo.
   flock.freeRadius = CONFIG.leader.freeRadiusRatio * Math.min(width, height);
   // Si alloca solo qui (raramente), mai dentro il loop di animazione.
@@ -96,7 +106,13 @@ export function resizeFlock(flock, width, height) {
  * guide: { x, y, maxSpeed } — il punto guida e la velocità massima decisa dal ritmo.
  */
 export function computeFlockForces(flock, guide) {
+  // Ogni frame la griglia si sposta di un tratto casuale (meno di una cella). Perché: con celle
+  // fisse il logo cade sulle celle in modo asimmetrico (es. una cella piena a sinistra e una quasi
+  // vuota a destra) e nel logo appena esploso questo spingeva lo stormo sempre dallo stesso lato.
+  flock.gridX = Math.random() * flock.cellSize;
+  flock.gridY = Math.random() * flock.cellSize;
   buildGrid(flock);
+  scanOffset = (scanOffset + 1) % 16; // resta piccolo anche dopo ore di animazione
   let isolated = 0;
   for (let i = 0; i < flock.count; i++) {
     if (computeSteering(flock, i, guide) === 0) isolated++;
@@ -117,11 +133,11 @@ function edgeMargin(flock) {
 // Mette ogni cornacchia nella sua cella. Le celle sono liste collegate dentro due array:
 // cellHead[cella] = prima cornacchia, next[i] = la successiva. Zero allocazioni.
 function buildGrid(flock) {
-  const { cols, rows, cellSize, cellHead, next, x, y } = flock;
+  const { cols, rows, cellSize, cellHead, next, x, y, gridX, gridY } = flock;
   cellHead.fill(-1, 0, cols * rows);
   for (let i = 0; i < flock.count; i++) {
-    const cx = Math.min(cols - 1, Math.floor(x[i] / cellSize));
-    const cy = Math.min(rows - 1, Math.floor(y[i] / cellSize));
+    const cx = Math.min(cols - 1, Math.floor((x[i] + gridX) / cellSize));
+    const cy = Math.min(rows - 1, Math.floor((y[i] + gridY) / cellSize));
     const cell = cy * cols + cx;
     next[i] = cellHead[cell];
     cellHead[cell] = i;
@@ -143,38 +159,48 @@ function computeSteering(flock, i, guide) {
   // Così ognuna segue chi ha davanti, e lo stormo si stira in file e nastri.
   const ownSpeed = Math.sqrt(pvx * pvx + pvy * pvy);
 
-  const cx = Math.min(cols - 1, Math.floor(px / cellSize));
-  const cy = Math.min(rows - 1, Math.floor(py / cellSize));
-  for (let gy = Math.max(0, cy - 1); gy <= Math.min(rows - 1, cy + 1); gy++) {
-    for (let gx = Math.max(0, cx - 1); gx <= Math.min(cols - 1, cx + 1); gx++) {
-      for (let j = cellHead[gy * cols + gx]; j !== -1; j = next[j]) {
-        if (j === i) continue;
-        const dx = x[j] - px;
-        const dy = y[j] - py;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < SEPARATION_R2 && d2 > 0) {
-          // Diviso d²: chi è molto vicino spinge molto di più di chi è appena dentro il raggio.
-          sepX -= dx / d2;
-          sepY -= dy / d2;
-          sepCount++;
-        }
-        // Coseno dell'angolo tra la direzione di volo e la vicina, confrontato senza dividere:
-        // (d · v) > cos(metà campo) × |d| × |v|
-        if (dx * pvx + dy * pvy < VIEW_COS * Math.sqrt(d2) * ownSpeed) continue;
-        // Come negli storni veri: si segue un numero limitato di vicine, non tutte.
-        // Nelle zone fitte la spinta a stringersi non cresce, quindi lo stormo non collassa
-        // in un grumo e restano zone fitte e zone rade.
-        if (cohCount >= B.maxNeighbors) continue;
-        if (d2 < ALIGNMENT_R2) {
-          aliX += vx[j];
-          aliY += vy[j];
-          aliCount++;
-        }
-        if (d2 < COHESION_R2) {
-          cohX += dx;
-          cohY += dy;
-          cohCount++;
-        }
+  const cx = Math.min(cols - 1, Math.floor((px + flock.gridX) / cellSize));
+  const cy = Math.min(rows - 1, Math.floor((py + flock.gridY) / cellSize));
+  // Ordine di visita delle celle: prima la propria, poi le 8 intorno in cerchio, partendo da una
+  // cella che cambia per ogni cornacchia e a ogni frame, a volte in senso orario e a volte antiorario.
+  // Perché: con il limite di maxNeighbors contano solo le prime vicine trovate. Con un ordine fisso
+  // (prima la cella in alto a sinistra) nelle zone fitte, come il logo appena esploso, la coesione
+  // tirava tutto lo stormo sempre dalla stessa parte.
+  const turn = i + scanOffset;
+  const start = turn % 8;
+  const step = (turn >> 3) & 1 ? 1 : 7; // +1 = orario; +7 sul cerchio di 8 = un passo indietro
+  for (let c = -1; c < 8; c++) {
+    const k = c < 0 ? -1 : (start + step * c) % 8; // -1 = la cella della cornacchia stessa
+    const gx = cx + (k < 0 ? 0 : RING_X[k]);
+    const gy = cy + (k < 0 ? 0 : RING_Y[k]);
+    if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue; // fuori dalla griglia
+    for (let j = cellHead[gy * cols + gx]; j !== -1; j = next[j]) {
+      if (j === i) continue;
+      const dx = x[j] - px;
+      const dy = y[j] - py;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < SEPARATION_R2 && d2 > 0) {
+        // Diviso d²: chi è molto vicino spinge molto di più di chi è appena dentro il raggio.
+        sepX -= dx / d2;
+        sepY -= dy / d2;
+        sepCount++;
+      }
+      // Coseno dell'angolo tra la direzione di volo e la vicina, confrontato senza dividere:
+      // (d · v) > cos(metà campo) × |d| × |v|
+      if (dx * pvx + dy * pvy < VIEW_COS * Math.sqrt(d2) * ownSpeed) continue;
+      // Come negli storni veri: si segue un numero limitato di vicine, non tutte.
+      // Nelle zone fitte la spinta a stringersi non cresce, quindi lo stormo non collassa
+      // in un grumo e restano zone fitte e zone rade.
+      if (cohCount >= B.maxNeighbors) continue;
+      if (d2 < ALIGNMENT_R2) {
+        aliX += vx[j];
+        aliY += vy[j];
+        aliCount++;
+      }
+      if (d2 < COHESION_R2) {
+        cohX += dx;
+        cohY += dy;
+        cohCount++;
       }
     }
   }

@@ -21,6 +21,20 @@ export const CONFIG = {
     alphaThreshold: 128,
   },
 
+  // Ciclo logo ↔ stormo (formation.js). All'apertura il logo è fermo, poi esplode nello stormo.
+  formation: {
+    introDuration: 1.5, // s, quanto resta fermo il logo all'apertura
+    explodeDuration: 1, // s, durata dell'esplosione prima del volo libero
+    // Velocità iniziale delle cornacchie che schizzano via dal centro del logo,
+    // ± una frazione a caso: non partono tutte insieme come un cerchio perfetto.
+    explodeSpeed: 144, // px/s
+    explodeSpeedVariation: 0.4,
+    // Angolo casuale intorno alla direzione "dal centro verso fuori" (radianti, ampiezza totale).
+    explodeSpread: 6.28, // 2π = giro completo: direzione del tutto casuale
+    growTime: 0.6, // s, le cornacchie crescono da invisibili a misura piena
+    imageFadeTime: 0.3, // s, il logo statico (<img>) sfuma via
+  },
+
   // Le tre regole dello stormo (Reynolds): ogni cornacchia guarda solo le vicine.
   boids: {
     // Sotto questa velocità una cornacchia "cadrebbe": la teniamo sempre in movimento.

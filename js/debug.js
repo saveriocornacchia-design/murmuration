@@ -32,13 +32,27 @@ export function createDebugPanel(rhythm, ink, paper) {
 }
 
 /** Aggiorna le misure. Va chiamato una volta per frame, dopo integrateFlock. */
-export function updateDebugPanel(panel, dt, flock, rhythm) {
+export function updateDebugPanel(panel, dt, flock, rhythm, formation) {
   const alignment = flock.stats.polarization;
   panel.elapsed += dt;
   panel.frames++;
-  panel.totalFrames++;
-  if (alignment > ALIGNED_THRESHOLD) panel.alignedFrames++;
-  if (alignment < panel.minAlignment) panel.minAlignment = alignment;
+  // I criteri della Fase 3 valgono per lo stormo libero: durante logo ed esplosione
+  // le cornacchie non volano insieme apposta, e falserebbero la misura.
+  if (formation.state === 'flight') {
+    panel.totalFrames++;
+    if (alignment > ALIGNED_THRESHOLD) panel.alignedFrames++;
+    if (alignment < panel.minAlignment) panel.minAlignment = alignment;
+  }
+
+  if (formation.changed) {
+    // Una riga per ogni cambio di stato del ciclo del logo, con la durata effettiva.
+    // "page" = secondi dall'apertura della pagina, caricamento compreso.
+    console.info(
+      `Murmuration formation: ${formation.previousState} lasted` +
+      ` ${formation.previousTime.toFixed(2)} s → ${formation.state}` +
+      ` (page ${(performance.now() / 1000).toFixed(2)} s)`,
+    );
+  }
 
   if (rhythm.changed) {
     // Una riga per ogni cambio: dalla Console si leggono tutte le durate (criterio 3).
@@ -53,11 +67,12 @@ export function updateDebugPanel(panel, dt, flock, rhythm) {
   if (panel.elapsed < CONFIG.debug.fpsSampleTime) return;
 
   const fps = panel.frames / panel.elapsed;
-  const alignedShare = (100 * panel.alignedFrames) / panel.totalFrames;
+  const alignedShare = panel.totalFrames > 0 ? (100 * panel.alignedFrames) / panel.totalFrames : 0;
   panel.lines = [
     `fps ${fps.toFixed(0)}   boids ${flock.count}`,
+    `state ${formation.state} ${formation.stateTime.toFixed(1)} s`,
     `alignment ${alignment.toFixed(2)} (min ${panel.minAlignment.toFixed(2)})`,
-    `aligned > ${ALIGNED_THRESHOLD}: ${alignedShare.toFixed(0)}% of time`,
+    `aligned > ${ALIGNED_THRESHOLD}: ${alignedShare.toFixed(0)}% of flight`,
     `isolated ${flock.stats.isolated}   edge rescues ${flock.stats.escapes}`,
     `phase ${rhythm.mode} ${rhythm.timeLeft.toFixed(1)} s left`,
   ];

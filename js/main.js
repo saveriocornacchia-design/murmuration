@@ -10,6 +10,7 @@ import { CONFIG } from './config.js';
 import { sampleLogoPoints } from './logo-target.js';
 import { createFlock, resizeFlock, computeFlockForces, integrateFlock } from './boids.js';
 import { createRhythm, resizeRhythm, updateRhythm } from './rhythm.js';
+import { createFormation, setLogoBox, resetFormation, updateFormation } from './formation.js';
 import {
   createCrowLook, advanceWings, drawFlock, drawLogoPoints, createVeilGradient, drawTextVeils,
 } from './renderer.js';
@@ -46,10 +47,13 @@ async function start() {
     await showLogoPoints(ctx);
     return;
   }
-  startFlock(ctx);
+  // Un punto del logo per ogni cornacchia. Se il logo non si carica, l'errore arriva al catch
+  // in alto: niente animazione, resta il logo statico.
+  const logo = await sampleLogoPoints(CONFIG.logo.url, boidCount, CONFIG.logo);
+  startFlock(ctx, logo.points);
 }
 
-function startFlock(ctx) {
+function startFlock(ctx, logoPoints) {
   // Colori letti una volta sola dal CSS: la palette resta definita solo in base.css.
   const styles = getComputedStyle(document.documentElement);
   const ink = styles.getPropertyValue('--ink').trim();
@@ -59,10 +63,13 @@ function startFlock(ctx) {
   const flock = createFlock(boidCount, width, height);
   const rhythm = createRhythm(width, height);
   const look = createCrowLook(boidCount, ink, paper);
+  const formation = createFormation(logoPoints, logoImage);
   const panel = debug ? createDebugPanel(rhythm, ink, paper) : null;
   const veilGradient = createVeilGradient(ctx, paper);
   const veils = new Float32Array(veiledTexts.length * 4);
   measureVeils(veils);
+  measureLogo(formation);
+  resetFormation(formation, flock, look); // si parte dal logo fermo
 
   // L'animazione gira solo se tutte e tre le condizioni sono vere.
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -81,17 +88,21 @@ function startFlock(ctx) {
     lastTime = now;
 
     updateRhythm(rhythm, dt);
-    // Forze dello stormo, poi spostamento. Tra i due passi, nei prossimi passi della Fase 4,
-    // si aggiungeranno le forze del logo e del predatore.
-    computeFlockForces(flock, rhythm);
-    integrateFlock(flock, dt, rhythm);
+    // Il ciclo del logo decide se le cornacchie volano o restano posate sul logo.
+    updateFormation(formation, flock, look, rhythm, dt);
+    if (formation.flying) {
+      // Forze dello stormo, poi spostamento. In mezzo, nei prossimi passi della Fase 4,
+      // si aggiungeranno le forze del logo e del predatore.
+      computeFlockForces(flock, rhythm);
+      integrateFlock(flock, dt, rhythm);
+    }
     advanceWings(look, flock, dt);
 
     ctx.clearRect(0, 0, width, height);
     drawFlock(ctx, flock, look);
     drawTextVeils(ctx, veils, veiledTexts.length, veilGradient);
     if (panel) {
-      updateDebugPanel(panel, dt, flock, rhythm);
+      updateDebugPanel(panel, dt, flock, rhythm, formation);
       drawDebugPanel(ctx, panel);
     }
   }
@@ -106,8 +117,12 @@ function startFlock(ctx) {
       cancelAnimationFrame(frameId);
       frameId = 0;
     }
-    // Con reduced motion lo stormo sparisce del tutto: resta solo il logo statico.
-    if (!motionAllowed) ctx.clearRect(0, 0, width, height);
+    // Con reduced motion lo stormo sparisce del tutto: resta solo il logo statico, ben visibile.
+    // Se poi l'impostazione viene tolta, il ciclo riparte dal logo fermo.
+    if (!motionAllowed) {
+      ctx.clearRect(0, 0, width, height);
+      resetFormation(formation, flock, look);
+    }
   }
 
   reducedMotion.addEventListener('change', (event) => {
@@ -134,11 +149,16 @@ function startFlock(ctx) {
     resizeFlock(flock, width, height);
     resizeRhythm(rhythm, width, height);
     measureVeils(veils);
+    measureLogo(formation);
   }).observe(canvas);
 
   // I testi possono cambiare misura anche senza che cambi il canvas
-  // (per esempio quando il font Inter finisce di caricarsi): rimisuriamo i veli.
-  const textObserver = new ResizeObserver(() => measureVeils(veils));
+  // (per esempio quando il font Inter finisce di caricarsi): rimisuriamo i veli,
+  // e anche il logo, che si sposta quando i testi sotto di lui cambiano altezza.
+  const textObserver = new ResizeObserver(() => {
+    measureVeils(veils);
+    measureLogo(formation);
+  });
   veiledTexts.forEach((element) => textObserver.observe(element));
 
   updateRunning();
@@ -156,6 +176,14 @@ function measureVeils(veils) {
     veils[n * 4 + 2] = (box.width / 2 + padding) * SQRT2;
     veils[n * 4 + 3] = (box.height / 2 + padding) * SQRT2;
   });
+}
+
+// Riquadro dell'<img> del logo sul canvas, in pixel CSS: lì si posano le cornacchie.
+// Come per i veli, si chiama solo quando qualcosa cambia misura.
+function measureLogo(formation) {
+  const canvasBox = canvas.getBoundingClientRect();
+  const box = logoImage.getBoundingClientRect();
+  setLogoBox(formation, box.left - canvasBox.left, box.top - canvasBox.top, box.width, box.height);
 }
 
 // Adatta la risoluzione interna del canvas alla sua misura sullo schermo.

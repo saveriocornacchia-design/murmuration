@@ -60,6 +60,21 @@ export function updateRhythm(rhythm, dt) {
   moveLeader(rhythm, dt);
 }
 
+/**
+ * Fa partire subito uno scatto con il punto guida in (x, y): serve quando il logo esplode.
+ * Niente rampa graduale: le cornacchie devono poter volare veloci fin dal primo istante,
+ * altrimenti il limite di velocità della calma frenerebbe l'esplosione.
+ */
+export function forceBurst(rhythm, x, y) {
+  rhythm.x = x;
+  rhythm.y = y;
+  startPhase(rhythm, 'burst');
+  rhythm.blend = 1;
+  rhythm.maxSpeed = R.burstMaxSpeed;
+  rhythm.leaderSpeed = R.burstLeaderSpeed;
+  rhythm.changed = true;
+}
+
 // Inizia una fase e ne estrae la durata a caso: così gli intervalli non sono mai regolari.
 function startPhase(rhythm, mode) {
   const range = mode === 'calm' ? R.calmDuration : R.burstDuration;

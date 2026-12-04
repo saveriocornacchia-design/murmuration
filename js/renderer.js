@@ -60,7 +60,11 @@ export function createCrowLook(count, ink, paper) {
     colors.push(mixColors(inkRgb, paperRgb, C.farLightening * distance));
   }
 
-  return { scale, phase, order, bandStart, colors, bandCount };
+  // Misura in più di ogni cornacchia, decisa da formation.js: 0 = invisibile (posata sul logo),
+  // 1 = misura piena (in volo). Si moltiplica per la scala di profondità.
+  const sizeFactor = new Float32Array(count).fill(1);
+
+  return { scale, phase, order, bandStart, colors, bandCount, sizeFactor };
 }
 
 /** Fa avanzare il battito d'ali: più veloce vola, più in fretta batte. */
@@ -80,15 +84,16 @@ export function advanceWings(look, flock, dt) {
 /** Disegna tutto lo stormo: un beginPath + un fill per fascia, dalla più lontana alla più vicina. */
 export function drawFlock(ctx, flock, look) {
   const { x, y, vx, vy } = flock;
-  const { scale, phase, order, bandStart, colors } = look;
+  const { scale, phase, order, bandStart, colors, sizeFactor } = look;
 
   for (let b = 0; b < look.bandCount; b++) {
     ctx.fillStyle = colors[b];
     ctx.beginPath();
     for (let k = bandStart[b]; k < bandStart[b + 1]; k++) {
       const i = order[k];
+      if (sizeFactor[i] === 0) continue; // invisibile: inutile calcolarne la sagoma
       const speed = Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i]) || 1;
-      const length = C.size * scale[i];
+      const length = C.size * scale[i] * sizeFactor[i];
       // Direzione di volo (fx, fy) e direzione laterale (sx, sy), già moltiplicate per la misura.
       const fx = (vx[i] / speed) * length;
       const fy = (vy[i] / speed) * length;
