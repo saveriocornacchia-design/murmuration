@@ -214,8 +214,8 @@ def run_edge(page_html):
 def write_manifest():
     # Gli indirizzi nel manifest sono relativi al manifest stesso (assets/favicon/)
     manifest = {
-        "name": "Saverio Cornacchia · Murmuration",
-        "short_name": "Murmuration",
+        "name": "Saverio Cornacchia",
+        "short_name": "SCornacchia",
         "start_url": "../../",
         "scope": "../../",
         "display": "standalone",

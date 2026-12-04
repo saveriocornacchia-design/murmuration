@@ -2,6 +2,10 @@
 
 ## Progetto
 Murmuration è il sito hub personale di Saverio, pubblicato su GitHub Pages.
+- Indirizzo del sito: https://saveriocornacchia-design.github.io/ (sito "utente", alla radice, senza cartella).
+- Repo GitHub: `saveriocornacchia-design/saveriocornacchia-design.github.io`. La cartella sul PC resta `murmuration/`.
+- "Murmuration" è il nome del progetto. Il sito porta il nome di Saverio: `<title>`, `og:title` e `og:site_name` sono "Saverio Cornacchia".
+- Gli indirizzi completi (canonical, `og:url`, `og:image`) partono da https://saveriocornacchia-design.github.io/.
 
 Esperienza utente:
 1. All'apertura centinaia di cornacchie stilizzate volano in modo organico (algoritmo boids).
@@ -21,7 +25,7 @@ Il proprietario è principiante: lavorare a fasi, spiegare in italiano cosa si f
 
 ## Struttura delle cartelle
 ```
-murmuration/
+murmuration/              # cartella sul PC; su GitHub il repo è saveriocornacchia-design.github.io
 ├── index.html            # pagina unica: hero con canvas + galleria
 ├── CLAUDE.md             # questo file
 ├── README.md             # presentazione del repo (inglese)
