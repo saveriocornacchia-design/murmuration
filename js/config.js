@@ -31,18 +31,38 @@ export const CONFIG = {
 
     // Raggi di vista. Separazione corta (spazio personale), allineamento e coesione
     // più ampi: così l'informazione "giriamo!" passa da vicino a vicino in tutto lo stormo.
-    separationRadius: 14, // px
-    alignmentRadius: 42, // px
-    cohesionRadius: 42, // px
+    // Il raggio di separazione non è fisso: vale crow.size × separationFactor (calcolato in boids.js),
+    // così si adatta da solo se cambia la dimensione delle cornacchie.
+    // L'apertura alare a scala 1 è circa crow.size × 1,9 (vedi la sagoma in renderer.js):
+    // 2,85 = 1,5 × 1,9, cioè uno spazio personale di 1,5 aperture alari. Con size 10 → 28,5 px.
+    separationFactor: 2.85,
+    alignmentRadius: 60, // px
+    cohesionRadius: 60, // px
+    // Campo visivo per allineamento e coesione, in gradi: 360 = vede tutto intorno.
+    // Con 270 resta un cono cieco di 90° alle spalle, come negli storni veri:
+    // ognuna segue chi ha davanti e lo stormo si stira in file e nastri.
+    viewAngle: 270,
+    // Quante vicine al massimo contano per allineamento e coesione (gli storni ne seguono 7-10).
+    // Nelle zone fitte la spinta a stringersi non cresce: restano zone fitte e zone rade.
+    maxNeighbors: 10,
     // Pesi delle regole: quanto conta ciascuna rispetto alle altre.
-    separationWeight: 1.8,
-    alignmentWeight: 1.1,
-    cohesionWeight: 0.7,
+    // Separazione moderata (una separazione forte allinea tutti a distanza fissa: un reticolo),
+    // allineamento forte (lo stormo vira insieme), coesione debole (non si chiude a palla).
+    separationWeight: 1.2,
+    alignmentWeight: 2.0,
+    cohesionWeight: 0.5,
+
+    // Uccelli tutti identici si dispongono in file regolari, come un cristallo.
+    // Ogni cornacchia ha una sua velocità preferita (± questa frazione): le più veloci
+    // sorpassano le altre, rompono le file e creano zone fitte e zone rade.
+    speedVariation: 0.15,
+    // Piccola spinta casuale a ogni frame (px/s²): un po' di imprevedibilità individuale.
+    jitter: 160,
 
     // Bordi morbidi: nella fascia vicino al bordo la cornacchia sterza verso l'interno.
     // La fascia è una frazione del lato più corto, così funziona anche col telefono in verticale.
-    edgeMarginRatio: 0.1, // 10% del lato corto
-    edgeSteer: 900, // px/s², più forte di maxSteer: il bordo vince sulle altre regole
+    edgeMarginRatio: 0.12, // 12% del lato corto
+    edgeSteer: 1400, // px/s², più forte di maxSteer: il bordo vince sulle altre regole
 
     // Se il browser si blocca o la scheda torna visibile dopo un po', il tempo trascorso
     // sarebbe enorme e lo stormo "salterebbe": oltre questo limite il passo viene tagliato.
@@ -52,8 +72,13 @@ export const CONFIG = {
   // Punto guida: un bersaglio invisibile che vaga nella hero e attira debolmente tutto lo stormo.
   // Serve a tenerlo unito e a farlo virare insieme (criterio 1 di Saverio).
   leader: {
-    // Forza di attrazione verso il punto guida, nella stessa scala dei pesi delle regole.
-    attractionWeight: 0.45,
+    // Zona libera intorno al punto guida (frazione del lato corto): dentro non c'è attrazione,
+    // lo stormo prende la forma che vuole. Fuori il richiamo cresce con la distanza.
+    // È la manopola principale tra "gruppo unito" e "forma libera": più grande = più nastri,
+    // ma lo stormo può dividersi; più piccola = sempre unito, ma più compatto.
+    freeRadiusRatio: 0.2,
+    // Forza massima del richiamo, raggiunta a una distanza doppia della zona libera.
+    attractionWeight: 0.65,
     // Il punto guida resta lontano dai bordi: frazione del lato corto.
     edgeMarginRatio: 0.25,
     // Quanto in fretta cambia direzione mentre vaga (radianti al secondo, valore massimo).
@@ -75,7 +100,9 @@ export const CONFIG = {
 
   // Aspetto della cornacchia disegnata.
   crow: {
-    size: 7, // px, lunghezza del corpo per una cornacchia a scala 1
+    // px, misura di riferimento della sagoma a scala 1: lunghezza becco-coda ≈ size × 1,28,
+    // apertura alare ≈ size × 1,9. Con 7 sembravano crocette, con 14 si accavallavano.
+    size: 10,
 
     // Battito d'ali: più veloce vola, più in fretta batte le ali.
     flapMinFrequency: 2.5, // battiti al secondo alla velocità minima
@@ -94,6 +121,15 @@ export const CONFIG = {
     depthBands: 3,
     // Quanto schiarire la fascia più lontana: 0 = nero come le altre, 1 = colore dello sfondo.
     farLightening: 0.4,
+  },
+
+  // Velo dietro ai testi della hero: le cornacchie che passano sotto nome e sottotitolo
+  // diventano chiare, così il testo resta sempre leggibile.
+  textVeil: {
+    padding: 20, // px di margine intorno al riquadro del testo
+    opacity: 0.85, // copertura al centro: 0 = nessun velo, 1 = cornacchie invisibili sotto il testo
+    // Fino a questa frazione del raggio il velo è pieno, poi sfuma a zero sul bordo.
+    solidPart: 0.6,
   },
 
   canvas: {

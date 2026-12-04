@@ -12,9 +12,13 @@
 import { CONFIG } from './config.js';
 
 const B = CONFIG.boids;
-const SEPARATION_R2 = B.separationRadius ** 2; // confrontiamo distanze al quadrato: niente radici
+// Spazio personale proporzionale alla misura della cornacchia: se cambia crow.size, cambia anche lui.
+const SEPARATION_RADIUS = CONFIG.crow.size * B.separationFactor;
+const SEPARATION_R2 = SEPARATION_RADIUS ** 2; // confrontiamo distanze al quadrato: niente radici
 const ALIGNMENT_R2 = B.alignmentRadius ** 2;
 const COHESION_R2 = B.cohesionRadius ** 2;
+// Metà del campo visivo in radianti, trasformata in coseno una volta sola.
+const VIEW_COS = Math.cos((B.viewAngle / 2) * (Math.PI / 180));
 
 // "Uscite" della funzione steer(): due variabili riusate invece di restituire un oggetto nuovo.
 let steerX = 0;
@@ -32,11 +36,14 @@ export function createFlock(count, width, height) {
     vy: new Float32Array(count),
     ax: new Float32Array(count), // accelerazione calcolata in questo frame
     ay: new Float32Array(count),
+    // Velocità preferita di ognuna rispetto a quella dello stormo (es. 0.85 … 1.15)
+    speedFactor: new Float32Array(count),
     // Griglia spaziale: lo schermo è diviso in celle grandi quanto il raggio di vista.
     // Per trovare le vicine basta guardare la propria cella e le 8 intorno.
-    cellSize: Math.max(B.separationRadius, B.alignmentRadius, B.cohesionRadius),
+    cellSize: Math.max(SEPARATION_RADIUS, B.alignmentRadius, B.cohesionRadius),
     cols: 0,
     rows: 0,
+    freeRadius: 0, // calcolato in resizeFlock
     cellHead: new Int32Array(0), // per ogni cella: la prima cornacchia (-1 = vuota)
     next: new Int32Array(count), // per ogni cornacchia: la successiva nella stessa cella
     // Misure per il pannello ?debug (criteri di accettazione)
@@ -50,6 +57,7 @@ export function createFlock(count, width, height) {
   for (let i = 0; i < count; i++) {
     flock.x[i] = margin + Math.random() * (width - 2 * margin);
     flock.y[i] = margin + Math.random() * (height - 2 * margin);
+    flock.speedFactor[i] = 1 + (Math.random() * 2 - 1) * B.speedVariation;
     const angle = heading + (Math.random() - 0.5);
     flock.vx[i] = Math.cos(angle) * B.minSpeed;
     flock.vy[i] = Math.sin(angle) * B.minSpeed;
@@ -63,6 +71,8 @@ export function resizeFlock(flock, width, height) {
   flock.height = height;
   flock.cols = Math.max(1, Math.ceil(width / flock.cellSize));
   flock.rows = Math.max(1, Math.ceil(height / flock.cellSize));
+  // Raggio della zona libera intorno al punto guida, proporzionale al lato corto dello schermo.
+  flock.freeRadius = CONFIG.leader.freeRadiusRatio * Math.min(width, height);
   // Si alloca solo qui (raramente), mai dentro il loop di animazione.
   if (flock.cellHead.length < flock.cols * flock.rows) {
     flock.cellHead = new Int32Array(flock.cols * flock.rows);
@@ -120,6 +130,10 @@ function computeSteering(flock, i, guide) {
   let aliX = 0, aliY = 0, aliCount = 0;
   let cohX = 0, cohY = 0, cohCount = 0;
 
+  // Campo visivo: chi sta nel cono cieco alle spalle non conta per allineamento e coesione.
+  // Così ognuna segue chi ha davanti, e lo stormo si stira in file e nastri.
+  const ownSpeed = Math.sqrt(pvx * pvx + pvy * pvy);
+
   const cx = Math.min(cols - 1, Math.floor(px / cellSize));
   const cy = Math.min(rows - 1, Math.floor(py / cellSize));
   for (let gy = Math.max(0, cy - 1); gy <= Math.min(rows - 1, cy + 1); gy++) {
@@ -135,6 +149,13 @@ function computeSteering(flock, i, guide) {
           sepY -= dy / d2;
           sepCount++;
         }
+        // Coseno dell'angolo tra la direzione di volo e la vicina, confrontato senza dividere:
+        // (d · v) > cos(metà campo) × |d| × |v|
+        if (dx * pvx + dy * pvy < VIEW_COS * Math.sqrt(d2) * ownSpeed) continue;
+        // Come negli storni veri: si segue un numero limitato di vicine, non tutte.
+        // Nelle zone fitte la spinta a stringersi non cresce, quindi lo stormo non collassa
+        // in un grumo e restano zone fitte e zone rade.
+        if (cohCount >= B.maxNeighbors) continue;
         if (d2 < ALIGNMENT_R2) {
           aliX += vx[j];
           aliY += vy[j];
@@ -149,9 +170,10 @@ function computeSteering(flock, i, guide) {
     }
   }
 
-  const maxSpeed = guide.maxSpeed;
-  let fx = 0;
-  let fy = 0;
+  const maxSpeed = guide.maxSpeed * flock.speedFactor[i];
+  // Spinta casuale: Math.random non crea oggetti, quindi va bene anche dentro il loop.
+  let fx = (Math.random() * 2 - 1) * B.jitter;
+  let fy = (Math.random() * 2 - 1) * B.jitter;
   if (sepCount > 0) {
     steer(sepX, sepY, pvx, pvy, maxSpeed);
     fx += steerX * B.separationWeight;
@@ -167,10 +189,19 @@ function computeSteering(flock, i, guide) {
     fx += steerX * B.cohesionWeight;
     fy += steerY * B.cohesionWeight;
   }
-  // Richiamo del punto guida: è uguale per tutti, quindi quando lui gira, gira tutto lo stormo.
-  steer(guide.x - px, guide.y - py, pvx, pvy, maxSpeed);
-  fx += steerX * CONFIG.leader.attractionWeight;
-  fy += steerY * CONFIG.leader.attractionWeight;
+  // Richiamo del punto guida come un guinzaglio lungo: dentro la zona libera nessuna attrazione,
+  // così lo stormo può stirarsi in nastri e cambiare forma; chi si allontana troppo viene
+  // richiamato sempre più forte. Se il richiamo valesse per tutti, lo stormo diventerebbe un disco.
+  const toGuideX = guide.x - px;
+  const toGuideY = guide.y - py;
+  const guideDistance = Math.sqrt(toGuideX * toGuideX + toGuideY * toGuideY);
+  const free = flock.freeRadius;
+  const pull = Math.min(Math.max((guideDistance - free) / free, 0), 1);
+  if (pull > 0) {
+    steer(toGuideX, toGuideY, pvx, pvy, maxSpeed);
+    fx += steerX * CONFIG.leader.attractionWeight * pull;
+    fy += steerY * CONFIG.leader.attractionWeight * pull;
+  }
 
   // Bordi morbidi: più la cornacchia è dentro la fascia, più forte la spinta verso l'interno.
   const margin = edgeMargin(flock);
@@ -216,7 +247,7 @@ function integrate(flock, dt, maxSpeed) {
       nvx = B.minSpeed;
       speed = B.minSpeed;
     }
-    const clamped = Math.min(Math.max(speed, B.minSpeed), maxSpeed);
+    const clamped = Math.min(Math.max(speed, B.minSpeed), maxSpeed * flock.speedFactor[i]);
     nvx *= clamped / speed;
     nvy *= clamped / speed;
     headingX += nvx / clamped;

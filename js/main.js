@@ -10,7 +10,9 @@ import { CONFIG } from './config.js';
 import { sampleLogoPoints } from './logo-target.js';
 import { createFlock, resizeFlock, updateFlock } from './boids.js';
 import { createRhythm, resizeRhythm, updateRhythm } from './rhythm.js';
-import { createCrowLook, advanceWings, drawFlock, drawLogoPoints } from './renderer.js';
+import {
+  createCrowLook, advanceWings, drawFlock, drawLogoPoints, createVeilGradient, drawTextVeils,
+} from './renderer.js';
 import { createDebugPanel, updateDebugPanel, drawDebugPanel } from './debug.js';
 
 const MAX_TEST_BOIDS = 5000; // limite di ?boids=, per non bloccare il browser per un errore di battitura
@@ -25,6 +27,10 @@ const boidCount = debug && params.has('boids')
 const canvas = document.querySelector('.hero__canvas');
 const hero = document.querySelector('.hero');
 const logoImage = document.querySelector('.hero__logo');
+// Testi che devono restare leggibili: dietro ognuno c'è un velo che schiarisce le cornacchie.
+const veiledTexts = document.querySelectorAll('.hero__title, .hero__tagline, .hero__cue');
+// SQRT2: l'ellisse che contiene un rettangolo ha i semiassi √2 volte i mezzi lati.
+const SQRT2 = Math.SQRT2;
 
 start().catch((error) => {
   // Se qualcosa va storto la pagina resta comunque leggibile: logo statico e galleria sono HTML.
@@ -54,6 +60,9 @@ function startFlock(ctx) {
   const rhythm = createRhythm(width, height);
   const look = createCrowLook(boidCount, ink, paper);
   const panel = debug ? createDebugPanel(rhythm, ink, paper) : null;
+  const veilGradient = createVeilGradient(ctx, paper);
+  const veils = new Float32Array(veiledTexts.length * 4);
+  measureVeils(veils);
 
   // L'animazione gira solo se tutte e tre le condizioni sono vere.
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -77,6 +86,7 @@ function startFlock(ctx) {
 
     ctx.clearRect(0, 0, width, height);
     drawFlock(ctx, flock, look);
+    drawTextVeils(ctx, veils, veiledTexts.length, veilGradient);
     if (panel) {
       updateDebugPanel(panel, dt, flock, rhythm);
       drawDebugPanel(ctx, panel);
@@ -120,9 +130,29 @@ function startFlock(ctx) {
     ({ width, height } = resizeCanvas(canvas, ctx));
     resizeFlock(flock, width, height);
     resizeRhythm(rhythm, width, height);
+    measureVeils(veils);
   }).observe(canvas);
 
+  // I testi possono cambiare misura anche senza che cambi il canvas
+  // (per esempio quando il font Inter finisce di caricarsi): rimisuriamo i veli.
+  const textObserver = new ResizeObserver(() => measureVeils(veils));
+  veiledTexts.forEach((element) => textObserver.observe(element));
+
   updateRunning();
+}
+
+// Calcola centro e semiassi del velo di ogni testo, in pixel CSS del canvas.
+// Si chiama solo quando qualcosa cambia misura, mai a ogni frame.
+function measureVeils(veils) {
+  const canvasBox = canvas.getBoundingClientRect();
+  const padding = CONFIG.textVeil.padding;
+  veiledTexts.forEach((element, n) => {
+    const box = element.getBoundingClientRect();
+    veils[n * 4] = box.left - canvasBox.left + box.width / 2;
+    veils[n * 4 + 1] = box.top - canvasBox.top + box.height / 2;
+    veils[n * 4 + 2] = (box.width / 2 + padding) * SQRT2;
+    veils[n * 4 + 3] = (box.height / 2 + padding) * SQRT2;
+  });
 }
 
 // Adatta la risoluzione interna del canvas alla sua misura sullo schermo.

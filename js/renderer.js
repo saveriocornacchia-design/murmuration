@@ -121,6 +121,39 @@ export function drawFlock(ctx, flock, look) {
 }
 
 /**
+ * Prepara la sfumatura del velo dietro ai testi: un cerchio di raggio 1 del colore dello sfondo,
+ * pieno al centro e trasparente sul bordo. Si crea una volta; drawTextVeils la allarga a ellisse.
+ */
+export function createVeilGradient(ctx, paper) {
+  const [r, g, b] = parseHex(paper, [243, 243, 243]);
+  const V = CONFIG.textVeil;
+  const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${V.opacity})`);
+  gradient.addColorStop(V.solidPart, `rgba(${r}, ${g}, ${b}, ${V.opacity})`);
+  gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  return gradient;
+}
+
+/**
+ * Disegna i veli sopra le cornacchie. veils contiene gruppi di 4 numeri per ogni testo:
+ * centro x, centro y, semiasse orizzontale, semiasse verticale (pixel CSS).
+ */
+export function drawTextVeils(ctx, veils, veilCount, gradient) {
+  ctx.fillStyle = gradient;
+  for (let n = 0; n < veilCount; n++) {
+    const k = n * 4;
+    ctx.save();
+    // Allarghiamo il cerchio di raggio 1 fino all'ellisse del testo.
+    ctx.translate(veils[k], veils[k + 1]);
+    ctx.scale(veils[k + 2], veils[k + 3]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, TWO_PI);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/**
  * Debug (?debug=points): un puntino per ogni destinazione del logo.
  * points sono coppie x,y da 0 a 1; box è il riquadro del logo sul canvas, in pixel CSS.
  */
