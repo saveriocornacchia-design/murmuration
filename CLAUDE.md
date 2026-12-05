@@ -1,4 +1,4 @@
-# CLAUDE.md — Murmuration
+# CLAUDE.md, Murmuration
 
 ## Progetto
 Murmuration è il sito hub personale di Saverio, pubblicato su GitHub Pages.
@@ -8,12 +8,13 @@ Murmuration è il sito hub personale di Saverio, pubblicato su GitHub Pages.
 - Gli indirizzi completi (canonical, `og:url`, `og:image`) partono da https://saveriocornacchia-design.github.io/.
 
 Esperienza utente:
-1. All'apertura centinaia di cornacchie stilizzate volano in modo organico (algoritmo boids).
-2. Dopo qualche secondo lo stormo si ricompone nel logo (cornacchia sfaccettata + monogramma SC, monocromo, `assets/logo.svg`).
-3. Il puntatore del mouse o il dito disturbano lo stormo come un predatore.
+1. All'apertura il logo (cornacchia sfaccettata + monogramma SC, monocromo, `assets/logo.svg`) è fermo e leggibile.
+2. Dopo circa 1,5 s il logo esplode in centinaia di cornacchie stilizzate che volano in modo organico (algoritmo boids), alternando calma e scatti.
+3. A intervalli lo stormo ricompone il logo in grande, lo tiene qualche secondo, poi lo rimpicciolisce fino al logo fermo; dopo una pausa il ciclo riparte. Il ciclo procede solo a tempo: mouse e dito non agiscono sullo stormo (la fuga dal puntatore è stata provata e tolta nella Fase 4, issue #5).
 4. Allo scroll lo stormo si dissolve e appare la galleria dei progetti personali, con card animate.
 
 Il proprietario è principiante: lavorare a fasi, spiegare in italiano cosa si fa e perché, mostrare ogni comando, fermarsi e aspettare "avanti" prima della fase successiva.
+Spiegare solo i comandi non ancora usati in questo progetto; per quelli già usati basta elencarli.
 
 ## Stack e vincoli tecnici
 - HTML, CSS e JavaScript puri. Nessun framework, nessun npm, nessun build step, nessuna libreria da CDN.
@@ -39,9 +40,9 @@ murmuration/              # cartella sul PC; su GitHub il repo è saveriocornacc
 │   ├── rhythm.js         # ritmo calma/scatto e punto guida che tiene unito lo stormo
 │   ├── renderer.js       # disegno delle cornacchie: sagoma, battito d'ali, profondità
 │   ├── debug.js          # pannello ?debug: fps e misure dei criteri di accettazione
-│   ├── predator.js       # input mouse/touch → posizione del predatore
 │   ├── logo-target.js    # campiona i punti target dal logo SVG
-│   ├── formation.js      # transizione stormo → logo
+│   ├── formation.js      # ciclo logo ↔ stormo: macchina a stati (quando esplodere, volare, tornare)
+│   ├── gather.js         # ritorno al logo: logo grande, punti assegnati, forza arrive e aggancio
 │   ├── scroll.js         # dissolvenza dello stormo allo scroll
 │   └── gallery.js        # animazioni delle card (IntersectionObserver)
 ├── data/
@@ -82,6 +83,8 @@ Poi aprire http://localhost:8000. Per fermare il server: `Ctrl+C` nel terminale.
 
 - Contatore fps: aggiungere `?debug` all'URL (http://localhost:8000/?debug).
 - Mobile: DevTools di Chrome (F12) → icona dispositivo → profilo "Mid-tier mobile" con CPU throttling 4×.
+- Telefono vero: solo sul sito online, dopo la pubblicazione su GitHub Pages. Il server locale non si apre alla rete Wi-Fi.
+- Ciclo del logo più frequente per le prove: `?debug&flight=3` (volo libero di 3 s invece di 15-25 s).
 - Reduced motion: DevTools → Rendering → "Emulate CSS prefers-reduced-motion: reduce".
 - Prima di ogni PR: nessun errore nella Console.
 
@@ -89,6 +92,8 @@ Poi aprire http://localhost:8000. Per fermare il server: `Ctrl+C` nel terminale.
 - `main` è sempre funzionante. Dopo la Fase 0 niente commit diretti su `main`.
 - Un ramo per fase, con nome `fase-N-descrizione` (es. `fase-2-logo`).
 - Nel ramo: commit piccoli e frequenti, uno per ogni passo funzionante, con messaggi in italiano (es. `Aggiunge favicon generate dal logo`).
+- Dopo ogni commit nel ramo, subito `git push` come copia di sicurezza.
+- Punti aperti, idee rimandate e difetti residui si registrano come issue su GitHub (`gh issue create`), non solo in chat.
 - Il merge squash unisce tutti i commit del ramo in **un solo commit per fase** su `main`, con titolo `Fase N: descrizione breve`.
 - Flusso:
   1. `git switch -c fase-N-nome`
@@ -134,4 +139,5 @@ Poi aprire http://localhost:8000. Per fermare il server: `Ctrl+C` nel terminale.
 - Non inserire link ad app con dati personali o di famiglia.
 - Non committare direttamente su `main` e non fare force-push.
 - Non salvare bozze (es. modifiche a CLAUDE.md) senza approvazione esplicita.
+- Se trovi modifiche che non hai fatto tu, fermati e chiedi prima di sovrascriverle o ripristinarle.
 - Non passare alla fase successiva senza il "avanti" di Saverio.
