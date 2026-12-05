@@ -13,6 +13,7 @@ import { createFlock, resizeFlock, computeFlockForces, integrateFlock } from './
 import { createRhythm, resizeRhythm, updateRhythm } from './rhythm.js';
 import { createFormation, setLogoBox, resetFormation, updateFormation } from './formation.js';
 import { applyGatherForces } from './gather.js';
+import { createPredator, pokeLogo, applyPredatorForces } from './predator.js';
 import {
   createCrowLook, advanceWings, drawFlock, drawLogoPoints, createVeilGradient, drawTextVeils,
 } from './renderer.js';
@@ -76,6 +77,7 @@ function startFlock(ctx, logoPoints) {
     logoPoints, logoImage, flightRange,
     testFlight > 0 ? flightRange : CONFIG.formation.firstFlightDuration,
   );
+  const predator = createPredator(canvas);
   const panel = debug ? createDebugPanel(rhythm, ink, paper) : null;
   const veilGradient = createVeilGradient(ctx, paper);
   const veils = new Float32Array(veiledTexts.length * 4);
@@ -100,13 +102,16 @@ function startFlock(ctx, logoPoints) {
     lastTime = now;
 
     updateRhythm(rhythm, dt);
+    // Il puntatore passato sul logo lo fa esplodere subito, senza aspettare il timer.
+    pokeLogo(predator, formation, flock, look, rhythm);
     // Il ciclo del logo decide se le cornacchie volano o restano posate sul logo.
     updateFormation(formation, flock, look, rhythm, dt);
     if (formation.flying) {
-      // Forze dello stormo, poi quelle del logo (solo nel ritorno al logo), poi spostamento.
-      // Nel passo 4 della Fase 4 qui in mezzo si aggiungerà il predatore.
+      // Forze dello stormo, poi quelle del logo (solo nel ritorno al logo),
+      // poi la fuga dal puntatore, infine lo spostamento.
       computeFlockForces(flock, rhythm);
       applyGatherForces(formation, flock, dt);
+      applyPredatorForces(predator, formation, flock);
       integrateFlock(flock, dt, formation.speedLimit);
     }
     advanceWings(look, flock, dt);
@@ -125,6 +130,8 @@ function startFlock(ctx, logoPoints) {
     const shouldRun = motionAllowed && pageVisible && heroVisible;
     if (shouldRun && frameId === 0) {
       lastTime = 0; // alla ripresa il primo passo è zero: niente balzo in avanti
+      // Un movimento avvenuto durante la pausa (es. sulla galleria) non deve far esplodere il logo.
+      predator.moved = false;
       frameId = requestAnimationFrame(frame);
     } else if (!shouldRun && frameId !== 0) {
       cancelAnimationFrame(frameId);
