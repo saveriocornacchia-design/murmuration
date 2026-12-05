@@ -99,7 +99,7 @@ export function resizeFlock(flock, width, height) {
 // L'avanzamento di un frame è diviso in due funzioni, chiamate da main.js una dopo l'altra:
 //   1. computeFlockForces → le accelerazioni delle tre regole (in flock.ax, flock.ay);
 //   2. integrateFlock     → applica le accelerazioni e sposta le cornacchie.
-// In mezzo altri moduli (logo, predatore) possono aggiungere le loro forze a ax e ay.
+// In mezzo altri moduli (per esempio il ritorno al logo) possono aggiungere le loro forze a ax e ay.
 // Prima calcoliamo tutte le accelerazioni, poi muoviamo tutti insieme:
 // così ogni cornacchia vede le altre nello stesso istante, non a metà aggiornamento.
 

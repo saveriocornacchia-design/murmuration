@@ -67,16 +67,6 @@ export const CONFIG = {
     holdDuration: 3, // s, l'<img> resta visibile prima della prossima esplosione
   },
 
-  // Il puntatore (mouse o dito) è un predatore: lo stormo lo fugge, il logo si scompone.
-  predator: {
-    radius: 110, // px, entro questa distanza dal puntatore le cornacchie scappano
-    // Spinta massima di fuga, per chi è proprio sotto il puntatore; cala fino a zero sul bordo
-    // del raggio. Più forte di boids.maxSteer: la paura vince sulle regole dello stormo.
-    fleeSteer: 1500, // px/s²
-    // Margine intorno al riquadro del logo: il logo esplode anche se il puntatore lo sfiora.
-    logoPadding: 8, // px
-  },
-
   // Le tre regole dello stormo (Reynolds): ogni cornacchia guarda solo le vicine.
   boids: {
     // Sotto questa velocità una cornacchia "cadrebbe": la teniamo sempre in movimento.

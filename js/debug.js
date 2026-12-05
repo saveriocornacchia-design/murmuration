@@ -51,11 +51,9 @@ export function updateDebugPanel(panel, dt, flock, rhythm, formation) {
     const locked = formation.previousState === 'gather'
       ? `, locked ${(formation.lockedShare * 100).toFixed(0)}%`
       : '';
-    // Chi ha fatto esplodere il logo: il timer del ciclo o il puntatore (criterio 4 di Saverio).
-    const cause = formation.state === 'explode' ? ` (${formation.explodeCause} explode)` : '';
     console.info(
       `Murmuration formation: ${formation.previousState} lasted` +
-      ` ${formation.previousTime.toFixed(2)} s${locked} → ${formation.state}${cause}` +
+      ` ${formation.previousTime.toFixed(2)} s${locked} → ${formation.state}` +
       ` (page ${(performance.now() / 1000).toFixed(2)} s)`,
     );
   }

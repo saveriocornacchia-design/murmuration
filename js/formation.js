@@ -57,16 +57,6 @@ export function createFormation(
     bigWidth: 0,
     bigHeight: 0,
     bigCrowScale: 1, // misura delle cornacchie nel logo grande (0..1)
-    // Riquadro del logo che si vede adesso (piccolo, grande o a metà del rimpicciolimento):
-    // il puntatore lo fa esplodere (predator.js). Larghezza 0 = nessun logo da colpire.
-    shownLeft: 0,
-    shownTop: 0,
-    shownWidth: 0,
-    shownHeight: 0,
-    // Da dove riparte l'esplosione: misura delle cornacchie e opacità dell'<img> in quell'istante.
-    explodeStartSize: 0,
-    explodeStartOpacity: 1,
-    explodeCause: 'timer', // 'timer' o 'pointer', per la riga in Console di ?debug
     // true = le regole dello stormo muovono le cornacchie; false = le posiziona formation.
     flying: false,
     // Velocità massima da usare nello spostamento: quella del ritmo, più alta durante il gather.
@@ -112,7 +102,6 @@ export function resetFormation(formation, flock, look) {
     flock.vy[i] = Math.sin(angle) * CONFIG.boids.minSpeed;
   }
   placeOnBox(formation, flock, formation.left, formation.top, formation.width, formation.height, 1);
-  setShownBox(formation, formation.left, formation.top, formation.width, formation.height);
 }
 
 /** Avanza il ciclo di dt secondi. Va chiamato a ogni frame, prima delle regole dello stormo. */
@@ -128,15 +117,11 @@ export function updateFormation(formation, flock, look, rhythm, dt) {
   if (state === 'intro' || state === 'hold') {
     // Ripetuto a ogni frame: se l'<img> si sposta (resize, font) le cornacchie la seguono.
     placeOnBox(formation, flock, formation.left, formation.top, formation.width, formation.height, 1);
-    setShownBox(formation, formation.left, formation.top, formation.width, formation.height);
     const duration = state === 'intro' ? F.introDuration : F.holdDuration;
-    if (t >= duration) explodeLogo(formation, flock, look, rhythm, 'timer');
+    if (t >= duration) explode(formation, flock, rhythm);
   } else if (state === 'explode') {
-    // Si parte dalla misura e dall'opacità del momento dell'esplosione: dal logo piccolo
-    // le cornacchie crescono da zero, dal logo grande dalla misura che avevano già.
-    const grow = Math.min(t / F.growTime, 1);
-    look.sizeFactor.fill(formation.explodeStartSize + (1 - formation.explodeStartSize) * grow);
-    setImageOpacity(formation, formation.explodeStartOpacity * (1 - Math.min(t / F.imageFadeTime, 1)));
+    look.sizeFactor.fill(Math.min(t / F.growTime, 1));
+    setImageOpacity(formation, 1 - Math.min(t / F.imageFadeTime, 1));
     if (t >= F.explodeDuration) {
       look.sizeFactor.fill(1);
       setImageOpacity(formation, 0);
@@ -161,28 +146,17 @@ export function updateFormation(formation, flock, look, rhythm, dt) {
     }
   } else if (state === 'holdBig') {
     settleOnBigLogo(formation, flock, dt);
-    setShownBox(formation, formation.bigLeft, formation.bigTop, formation.bigWidth, formation.bigHeight);
     look.sizeFactor.fill(formation.bigCrowScale);
     if (t >= F.holdBigDuration) enterState(formation, 'shrink');
   } else if (state === 'shrink') {
     shrinkTowardImage(formation, flock, look, dt, t);
-  } else {
-    // explode, flight, gather: le cornacchie volano, non c'è un logo fermo da colpire.
-    formation.shownWidth = 0;
   }
 }
 
-/**
- * Il logo esplode: le cornacchie schizzano via dal centro del logo visibile (piccolo, grande
- * o a metà del rimpicciolimento), ognuna nella direzione del proprio punto.
- * cause: 'timer' (fine di intro o hold) oppure 'pointer' (il puntatore è passato sul logo).
- */
-export function explodeLogo(formation, flock, look, rhythm, cause) {
-  const centerX = formation.shownLeft + formation.shownWidth / 2;
-  const centerY = formation.shownTop + formation.shownHeight / 2;
-  formation.explodeStartSize = look.sizeFactor[0]; // in questi stati è uguale per tutte
-  formation.explodeStartOpacity = formation.imageOpacity;
-  formation.explodeCause = cause;
+// Le cornacchie schizzano via dal centro del logo, ognuna nella direzione del proprio punto.
+function explode(formation, flock, rhythm) {
+  const centerX = formation.left + formation.width / 2;
+  const centerY = formation.top + formation.height / 2;
   flock.locked.fill(0);
   for (let i = 0; i < flock.count; i++) {
     const angle = Math.atan2(flock.y[i] - centerY, flock.x[i] - centerX) +
@@ -224,7 +198,6 @@ function shrinkTowardImage(formation, flock, look, dt, t) {
   const width = formation.bigWidth + (formation.width - formation.bigWidth) * p;
   const height = formation.bigHeight + (formation.height - formation.bigHeight) * p;
   placeOnBox(formation, flock, left, top, width, height, Math.min(dt * F.snapRate, 1));
-  setShownBox(formation, left, top, width, height);
   look.sizeFactor.fill(formation.bigCrowScale * (1 - p));
   const fadeStart = F.shrinkDuration - F.imageFadeTime;
   setImageOpacity(formation, Math.min(Math.max((t - fadeStart) / F.imageFadeTime, 0), 1));
@@ -255,13 +228,6 @@ function shufflePoints(points) {
     points[j * 2] = px;
     points[j * 2 + 1] = py;
   }
-}
-
-function setShownBox(formation, left, top, width, height) {
-  formation.shownLeft = left;
-  formation.shownTop = top;
-  formation.shownWidth = width;
-  formation.shownHeight = height;
 }
 
 function randomBetween(range) {
