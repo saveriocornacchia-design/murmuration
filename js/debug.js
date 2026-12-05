@@ -47,9 +47,13 @@ export function updateDebugPanel(panel, dt, flock, rhythm, formation) {
   if (formation.changed) {
     // Una riga per ogni cambio di stato del ciclo del logo, con la durata effettiva.
     // "page" = secondi dall'apertura della pagina, caricamento compreso.
+    // Alla fine del gather anche la quota di cornacchie arrivate da sole al punto (obiettivo ≥ 95%).
+    const locked = formation.previousState === 'gather'
+      ? `, locked ${(formation.lockedShare * 100).toFixed(0)}%`
+      : '';
     console.info(
       `Murmuration formation: ${formation.previousState} lasted` +
-      ` ${formation.previousTime.toFixed(2)} s → ${formation.state}` +
+      ` ${formation.previousTime.toFixed(2)} s${locked} → ${formation.state}` +
       ` (page ${(performance.now() / 1000).toFixed(2)} s)`,
     );
   }

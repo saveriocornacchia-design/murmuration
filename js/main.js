@@ -4,19 +4,23 @@
 // Indirizzi speciali per le prove:
 //   ?debug             → pannello con fps e misure dei criteri di accettazione
 //   ?debug&boids=1500  → cambia il numero di cornacchie (test di carico)
+//   ?debug&flight=3    → volo libero di 3 s invece di 15-25 s: il ciclo del logo si vede più spesso
 //   ?debug=points      → vista della Fase 2: i punti del logo, senza stormo
 
 import { CONFIG } from './config.js';
 import { sampleLogoPoints } from './logo-target.js';
 import { createFlock, resizeFlock, computeFlockForces, integrateFlock } from './boids.js';
 import { createRhythm, resizeRhythm, updateRhythm } from './rhythm.js';
-import { createFormation, setLogoBox, resetFormation, updateFormation } from './formation.js';
+import {
+  createFormation, setLogoBox, resetFormation, updateFormation, applyFormationForces,
+} from './formation.js';
 import {
   createCrowLook, advanceWings, drawFlock, drawLogoPoints, createVeilGradient, drawTextVeils,
 } from './renderer.js';
 import { createDebugPanel, updateDebugPanel, drawDebugPanel } from './debug.js';
 
 const MAX_TEST_BOIDS = 5000; // limite di ?boids=, per non bloccare il browser per un errore di battitura
+const MAX_TEST_FLIGHT = 600; // s, limite di ?flight=
 
 const params = new URLSearchParams(window.location.search);
 const debug = params.has('debug');
@@ -24,6 +28,11 @@ const showPoints = params.get('debug') === 'points';
 const boidCount = debug && params.has('boids')
   ? parseCount(params.get('boids'), CONFIG.boidCount)
   : CONFIG.boidCount;
+// Durata del volo libero: fissa con ?debug&flight=N, altrimenti quella casuale di config.js.
+const testFlight = debug && params.has('flight') ? parseSeconds(params.get('flight')) : 0;
+const flightRange = testFlight > 0
+  ? { min: testFlight, max: testFlight }
+  : CONFIG.formation.flightDuration;
 
 const canvas = document.querySelector('.hero__canvas');
 const hero = document.querySelector('.hero');
@@ -63,7 +72,11 @@ function startFlock(ctx, logoPoints) {
   const flock = createFlock(boidCount, width, height);
   const rhythm = createRhythm(width, height);
   const look = createCrowLook(boidCount, ink, paper);
-  const formation = createFormation(logoPoints, logoImage);
+  // Con ?debug&flight=N anche il primo volo dura N secondi.
+  const formation = createFormation(
+    logoPoints, logoImage, flightRange,
+    testFlight > 0 ? flightRange : CONFIG.formation.firstFlightDuration,
+  );
   const panel = debug ? createDebugPanel(rhythm, ink, paper) : null;
   const veilGradient = createVeilGradient(ctx, paper);
   const veils = new Float32Array(veiledTexts.length * 4);
@@ -91,10 +104,11 @@ function startFlock(ctx, logoPoints) {
     // Il ciclo del logo decide se le cornacchie volano o restano posate sul logo.
     updateFormation(formation, flock, look, rhythm, dt);
     if (formation.flying) {
-      // Forze dello stormo, poi spostamento. In mezzo, nei prossimi passi della Fase 4,
-      // si aggiungeranno le forze del logo e del predatore.
+      // Forze dello stormo, poi quelle del logo (solo nel ritorno al logo), poi spostamento.
+      // Nel passo 4 della Fase 4 qui in mezzo si aggiungerà il predatore.
       computeFlockForces(flock, rhythm);
-      integrateFlock(flock, dt, rhythm);
+      applyFormationForces(formation, flock, dt);
+      integrateFlock(flock, dt, formation.speedLimit);
     }
     advanceWings(look, flock, dt);
 
@@ -221,6 +235,13 @@ async function showLogoPoints(ctx) {
   redraw();
   window.addEventListener('resize', redraw);
   console.info(`Murmuration debug: ${logo.points.length / 2} logo points`);
+}
+
+// Legge ?flight=N: secondi maggiori di 0 (anche decimali, es. 2.5), al massimo MAX_TEST_FLIGHT.
+// Se il valore non è valido restituisce 0, cioè "usa la durata normale".
+function parseSeconds(value) {
+  const seconds = Number.parseFloat(value);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, MAX_TEST_FLIGHT) : 0;
 }
 
 // Legge ?boids=N: un numero intero tra 1 e MAX_TEST_BOIDS, altrimenti il valore normale.

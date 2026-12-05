@@ -32,7 +32,39 @@ export const CONFIG = {
     // Angolo casuale intorno alla direzione "dal centro verso fuori" (radianti, ampiezza totale).
     explodeSpread: 6.28, // 2π = giro completo: direzione del tutto casuale
     growTime: 0.6, // s, le cornacchie crescono da invisibili a misura piena
-    imageFadeTime: 0.3, // s, il logo statico (<img>) sfuma via
+    imageFadeTime: 0.3, // s, il logo statico (<img>) sfuma via (e riappare alla fine di shrink)
+
+    // Volo libero tra un'esplosione e il ritorno al logo (dal secondo ciclo): durata casuale,
+    // abbastanza lunga per vedere almeno una calma e uno scatto.
+    flightDuration: { min: 15, max: 25 }, // s
+    // Il primo volo dopo l'apertura è più corto: chi arriva sul sito vede subito il ciclo completo.
+    firstFlightDuration: { min: 6, max: 8 }, // s
+
+    // Ritorno al logo GRANDE (gather). Alto bigLogoRatio × lato corto dello schermo.
+    bigLogoRatio: 0.5,
+    // Altezza del centro del logo grande, come frazione dell'altezza della hero (0,5 = a metà).
+    // Se il logo grande copre troppo nome e sottotitolo, si regola qui.
+    bigLogoCenterY: 0.5,
+    // Misura delle cornacchie nel logo grande: piena (1) se il logo è alto almeno
+    // bigCrowFullSizeHeight, più piccola in proporzione (mai sotto bigCrowMinScale).
+    // Sul telefono il logo grande è basso e cornacchie a misura piena farebbero una macchia.
+    bigCrowFullSizeHeight: 700, // px
+    bigCrowMinScale: 0.35,
+    gatherMaxTime: 4, // s, poi chi non è arrivato viene portato al suo punto lo stesso
+    gatherRampTime: 1, // s, il richiamo del logo cresce da 0 a pieno, le regole dello stormo calano
+    gatherMaxSpeed: 260, // px/s, velocità massima durante il gather
+    arriveMaxSteer: 900, // px/s², quanto può sterzare e frenare verso il suo punto
+    // Rapidità della correzione verso il punto (1/s): 6 = la velocità giusta in circa 1/6 di secondo.
+    arriveGain: 6,
+    slowRadius: 80, // px, da qui in poi la cornacchia rallenta per non superare il punto
+    lockRadius: 6, // px, più vicina di così la cornacchia si "aggancia" al punto e si ferma
+    lockedShare: 0.95, // il gather finisce quando è agganciata questa frazione dello stormo
+    // Quanto in fretta una cornacchia agganciata scivola sul punto esatto (per secondo):
+    // 8 = in circa mezzo secondo ha fatto quasi tutta la strada.
+    snapRate: 8,
+    holdBigDuration: 3, // s, il logo grande di cornacchie resta fermo
+    shrinkDuration: 1.2, // s, il logo grande si rimpicciolisce fino al posto dell'<img>
+    holdDuration: 3, // s, l'<img> resta visibile prima della prossima esplosione
   },
 
   // Le tre regole dello stormo (Reynolds): ogni cornacchia guarda solo le vicine.

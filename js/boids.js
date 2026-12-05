@@ -44,6 +44,8 @@ export function createFlock(count, width, height) {
     ay: new Float32Array(count),
     // Velocità preferita di ognuna rispetto a quella dello stormo (es. 0.85 … 1.15)
     speedFactor: new Float32Array(count),
+    // 1 = agganciata al suo punto del logo (formation.js): integrateFlock non la muove.
+    locked: new Uint8Array(count),
     // Griglia spaziale: lo schermo è diviso in celle grandi quanto il raggio di vista.
     // Per trovare le vicine basta guardare la propria cella e le 8 intorno.
     cellSize: Math.max(SEPARATION_RADIUS, B.alignmentRadius, B.cohesionRadius),
@@ -120,9 +122,12 @@ export function computeFlockForces(flock, guide) {
   flock.stats.isolated = isolated;
 }
 
-/** Applica le accelerazioni e avanza lo stormo di dt secondi. */
-export function integrateFlock(flock, dt, guide) {
-  integrate(flock, dt, guide.maxSpeed);
+/**
+ * Applica le accelerazioni e avanza lo stormo di dt secondi.
+ * maxSpeed: di solito quella del ritmo; durante il ritorno al logo la alza formation.js.
+ */
+export function integrateFlock(flock, dt, maxSpeed) {
+  integrate(flock, dt, maxSpeed);
 }
 
 // Larghezza della fascia vicino al bordo: proporzionale al lato corto dello schermo.
@@ -271,10 +276,11 @@ function steer(dx, dy, vx, vy, maxSpeed) {
 
 // Applica le accelerazioni, limita la velocità e muove. Misura anche la coesione direzionale.
 function integrate(flock, dt, maxSpeed) {
-  const { x, y, vx, vy, ax, ay, width, height, stats } = flock;
+  const { x, y, vx, vy, ax, ay, locked, width, height, stats } = flock;
   let headingX = 0;
   let headingY = 0;
   for (let i = 0; i < flock.count; i++) {
+    if (locked[i] === 1) continue; // posata sul logo: la muove formation.js
     let nvx = vx[i] + ax[i] * dt;
     let nvy = vy[i] + ay[i] * dt;
     let speed = Math.sqrt(nvx * nvx + nvy * nvy);
