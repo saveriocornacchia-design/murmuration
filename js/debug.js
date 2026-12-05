@@ -3,6 +3,7 @@
 //   1. gruppo unico    → "alignment": quanto lo stormo vola nella stessa direzione (0..1)
 //   2. mai fuori       → "edge rescues": quante volte la rete rigida ha riportato dentro qualcuno
 //   3. ritmo variabile → fase in corso e secondi rimasti; ogni cambio scritto in Console
+// e quelli del ciclo del logo: stato, secondi rimasti, cornacchie agganciate, durata dell'ultimo gather.
 //
 // I testi del pannello sono preparati solo ogni fpsSampleTime secondi, non a ogni frame:
 // così il debug stesso non crea oggetti di continuo e non falsa la misura degli fps.
@@ -13,6 +14,7 @@ const ALIGNED_THRESHOLD = 0.8; // soglia del criterio 1, concordata con Saverio
 const FONT_SIZE = 12; // px
 const LINE_HEIGHT = 16; // px
 const PADDING = 8; // px
+const F = CONFIG.formation;
 
 /** Crea il pannello. ink e paper sono i colori del sito, per restare nella palette. */
 export function createDebugPanel(rhythm, ink, paper) {
@@ -26,6 +28,7 @@ export function createDebugPanel(rhythm, ink, paper) {
     totalFrames: 0,
     previousMode: rhythm.mode,
     previousDuration: rhythm.duration,
+    lastGather: '–', // durata e agganciate dell'ultimo gather, es. "2.9 s, 96%"
     lines: ['measuring…'],
     width: 0, // larghezza del testo più lungo; 0 = da misurare
   };
@@ -51,6 +54,9 @@ export function updateDebugPanel(panel, dt, flock, rhythm, formation) {
     const locked = formation.previousState === 'gather'
       ? `, locked ${(formation.lockedShare * 100).toFixed(0)}%`
       : '';
+    if (formation.previousState === 'gather') {
+      panel.lastGather = `${formation.previousTime.toFixed(1)} s, ${(formation.lockedShare * 100).toFixed(0)}%`;
+    }
     console.info(
       `Murmuration formation: ${formation.previousState} lasted` +
       ` ${formation.previousTime.toFixed(2)} s${locked} → ${formation.state}` +
@@ -74,7 +80,12 @@ export function updateDebugPanel(panel, dt, flock, rhythm, formation) {
   const alignedShare = panel.totalFrames > 0 ? (100 * panel.alignedFrames) / panel.totalFrames : 0;
   panel.lines = [
     `fps ${fps.toFixed(0)}   boids ${flock.count}`,
-    `state ${formation.state} ${formation.stateTime.toFixed(1)} s`,
+    `state ${formation.state} ${stateTimeLeft(formation).toFixed(1)} s left`,
+    // Nel gather: quota di cornacchie già agganciate al loro punto (obiettivo lockedShare).
+    // Fuori dal gather il contatore non si aggiorna: mostriamo un trattino.
+    `locked ${formation.state === 'gather'
+      ? `${((100 * formation.lockedCount) / flock.count).toFixed(0)}%`
+      : '–'}   last gather ${panel.lastGather}`,
     `alignment ${alignment.toFixed(2)} (min ${panel.minAlignment.toFixed(2)})`,
     `aligned > ${ALIGNED_THRESHOLD}: ${alignedShare.toFixed(0)}% of flight`,
     `isolated ${flock.stats.isolated}   edge rescues ${flock.stats.escapes}`,
@@ -84,6 +95,22 @@ export function updateDebugPanel(panel, dt, flock, rhythm, formation) {
   panel.elapsed = 0;
   panel.frames = 0;
   panel.minAlignment = 1;
+}
+
+// Secondi che mancano alla fine dello stato del logo. Nel gather è il tempo massimo:
+// di solito finisce prima, quando è agganciata la quota lockedShare.
+function stateTimeLeft(formation) {
+  let duration = 0;
+  switch (formation.state) {
+    case 'intro': duration = F.introDuration; break;
+    case 'explode': duration = F.explodeDuration; break;
+    case 'flight': duration = formation.flightDuration; break;
+    case 'gather': duration = F.gatherMaxTime; break;
+    case 'holdBig': duration = F.holdBigDuration; break;
+    case 'shrink': duration = F.shrinkDuration; break;
+    case 'hold': duration = F.holdDuration; break;
+  }
+  return Math.max(duration - formation.stateTime, 0);
 }
 
 /** Disegna il pannello nell'angolo in alto a sinistra, sopra lo stormo. */
