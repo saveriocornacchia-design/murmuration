@@ -162,7 +162,9 @@ export const CONFIG = {
 
     // Battito d'ali: più veloce vola, più in fretta batte le ali.
     flapMinFrequency: 2.5, // battiti al secondo alla velocità minima
-    flapMaxFrequency: 7, // battiti al secondo alla velocità di scatto
+    // Battiti al secondo alla velocità di scatto. Con 7 le sagome sembravano tremare (soprattutto
+    // nel ritorno al logo, dove la velocità è quasi al massimo); le cornacchie vere battono circa 3-4 volte.
+    flapMaxFrequency: 4.5,
     flapAmplitude: 0.85, // 0 = ali ferme, 1 = ali che si chiudono del tutto
     // Sotto questa velocità la cornacchia plana: ali aperte e ferme.
     // È più bassa della velocità massima in calma, così in calma molte planano.
