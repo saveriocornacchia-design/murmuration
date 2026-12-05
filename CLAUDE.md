@@ -75,9 +75,10 @@ murmuration/              # cartella sul PC; su GitHub il repo è saveriocornacc
 ## Come testare in locale
 I moduli ES non funzionano aprendo `index.html` con un doppio clic (protocollo `file://`), quindi serve sempre un server statico:
 ```
-python -m http.server 8000
+python -m http.server 8000 --bind 127.0.0.1
 ```
 Poi aprire http://localhost:8000. Per fermare il server: `Ctrl+C` nel terminale.
+`--bind 127.0.0.1` rende il server raggiungibile solo da questo PC: senza, sarebbe aperto a tutta la rete Wi-Fi e Windows chiederebbe di aprire il firewall.
 
 - Contatore fps: aggiungere `?debug` all'URL (http://localhost:8000/?debug).
 - Mobile: DevTools di Chrome (F12) → icona dispositivo → profilo "Mid-tier mobile" con CPU throttling 4×.
